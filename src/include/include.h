@@ -72,6 +72,7 @@ typedef signed char     sint8;
 #include <commands.h>
 #include <main.h>
 #include <player.h>
+#include <party.h>
 #include <misc.h>
 #include <event.h>
 #include <sound.h>
