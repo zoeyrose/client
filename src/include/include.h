@@ -71,6 +71,7 @@ typedef signed char     sint8;
 #include <sdlsocket.h>
 #include <commands.h>
 #include <main.h>
+#include <metaserver.h>
 #include <player.h>
 #include <party.h>
 #include <misc.h>
