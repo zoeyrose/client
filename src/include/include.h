@@ -84,6 +84,7 @@ typedef signed char sint8;
 #include <party.h>
 #include <misc.h>
 #include <event.h>
+#include <ignore.h>
 #include <sound.h>
 #include <map.h>
 #include <sprite.h>
