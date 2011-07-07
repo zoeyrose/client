@@ -54,11 +54,6 @@
 #include <direct.h>
 #include <shellapi.h>
 
-#include <SDL/SDL.h>
-#include <SDL/SDL_main.h>
-#include <SDL/SDL_image.h>
-#include <SDL/SDL_ttf.h>
-
 #define snprintf _snprintf
 #define strcasecmp _stricmp
 #define strncasecmp _strnicmp
@@ -94,28 +89,17 @@
 
 #define HAVE_STRICMP
 #define HAVE_STRNICMP
-
-/* Define to the address where bug reports for this package should be sent. */
-#define PACKAGE_BUGREPORT "admin@atrinik.org"
+#define HAVE_SDL
+#define HAVE_SDL_IMAGE
+#define HAVE_SDL_TTF
+#define HAVE_CURL
+#define HAVE_ZLIB
+#define HAVE_SDL_MIXER
 
 /* Define to the full name of this package. */
 #define PACKAGE_NAME "Atrinik Client"
-
-/* Define to the full name and version of this package. */
-#define PACKAGE_STRING "Atrinik Client 2.0"
-
-/* Define to the one symbol short name of this package. */
-#define PACKAGE_TARNAME "atrinik-client"
-
 /* Define to the version of this package. */
 #define PACKAGE_VERSION "2.0"
-
-/* Installation prefix */
-#define PREFIX "../../../client-2.0"
-
-/* Use the SDL_mixer sound system. Remove when you have no sound card or slow
- * computer */
-#define INSTALL_SOUND
 
 #endif
 #endif
