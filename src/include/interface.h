@@ -48,6 +48,9 @@ typedef struct interface_struct
 
 	/** Whether to redraw the interface. */
 	uint8 redraw;
+
+	/** Scrollbar. */
+	scrollbar_struct scrollbar;
 } interface_struct;
 
 /**
