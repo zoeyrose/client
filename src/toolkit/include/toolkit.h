@@ -43,6 +43,7 @@
 #include <packet.h>
 #include <sha1.h>
 #include <shstr.h>
+#include <signals.h>
 #include <socket.h>
 #include <stringbuffer.h>
 #include <utarray.h>
