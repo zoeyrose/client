@@ -74,6 +74,7 @@
 #include <menu.h>
 #include <list.h>
 #include <button.h>
+#include <color_picker.h>
 #include <popup.h>
 #include <server_settings.h>
 #include <server_files.h>
