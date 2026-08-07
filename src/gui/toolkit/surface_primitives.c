@@ -77,7 +77,7 @@ SDL_Surface *surface_to_display_alpha(SDL_Surface *surface) {
     return SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
 }
 
-/** Restore the exact-black color key used by legacy client UI textures. */
+/** Preserve a decoded color key or restore the exact-black legacy default. */
 bool surface_set_transparent_black(SDL_Surface *surface) {
     HARD_ASSERT(surface != NULL);
 
@@ -97,7 +97,14 @@ bool surface_set_transparent_black(SDL_Surface *surface) {
     return SDL_SetSurfaceRLE(surface, true);
 }
 
-/** Convert surfaces to the canonical format supported by every sprite operation. */
+/**
+ * Convert packed indexed surfaces to a format supported by SDL's blitters.
+ *
+ * SDL3 can load 1-, 2-, and 4-bit indexed PNGs, but its software blitters and
+ * scaling functions do not support those packed formats. The majority of
+ * Atrinik's game sprites use them, so normalize only those surfaces while
+ * retaining the more compact, supported 8-bit indexed format.
+ */
 bool surface_ensure_blittable(SDL_Surface **surface) {
     HARD_ASSERT(surface != NULL);
     HARD_ASSERT(*surface != NULL);
@@ -107,7 +114,7 @@ bool surface_ensure_blittable(SDL_Surface **surface) {
         return false;
     }
 
-    if ((*surface)->format == SDL_PIXELFORMAT_RGBA32) {
+    if (details->bits_per_pixel >= 8) {
         return true;
     }
 
@@ -118,105 +125,6 @@ bool surface_ensure_blittable(SDL_Surface **surface) {
 
     SDL_DestroySurface(*surface);
     *surface = converted;
-    return true;
-}
-
-/** Read a pixel value from a locked or directly accessible surface. */
-static bool surface_pixel_get(SDL_Surface *surface, int x, int y, Uint32 *value) {
-    const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails(surface->format);
-    if (details == NULL || details->bytes_per_pixel == 0 || details->bytes_per_pixel > 4) {
-        return false;
-    }
-
-    Uint8 *pixel = (Uint8 *)surface->pixels + y * surface->pitch + x * details->bytes_per_pixel;
-    switch (details->bytes_per_pixel) {
-        case 1:
-            *value = *pixel;
-            break;
-        case 2:
-            *value = *(Uint16 *)pixel;
-            break;
-        case 3:
-            if (SDL_BYTEORDER == SDL_BIG_ENDIAN) {
-                *value = pixel[0] << 16 | pixel[1] << 8 | pixel[2];
-            } else {
-                *value = pixel[0] | pixel[1] << 8 | pixel[2] << 16;
-            }
-            break;
-        case 4:
-            *value = *(Uint32 *)pixel;
-            break;
-        default:
-            return false;
-    }
-
-    return true;
-}
-
-bool surface_pixel_visible(SDL_Surface *surface, int x, int y) {
-    if (x < 0 || x >= surface->w || y < 0 || y >= surface->h) {
-        return false;
-    }
-
-    Uint32 pixel;
-    if (!surface_pixel_get(surface, x, y, &pixel)) {
-        Uint8 red, green, blue, alpha;
-        return SDL_ReadSurfacePixel(surface, x, y, &red, &green, &blue, &alpha) && alpha >= 64;
-    }
-    Uint32 color_key;
-    if (SDL_GetSurfaceColorKey(surface, &color_key) && pixel == color_key) {
-        return false;
-    }
-
-    Uint8 red, green, blue, alpha;
-    surface_get_rgba(surface, pixel, &red, &green, &blue, &alpha);
-    return alpha >= 64;
-}
-
-/** Calculate the bounding rectangle of a surface's visible silhouette. */
-bool surface_visible_bounds(SDL_Surface *surface, SDL_Rect *bounds) {
-    HARD_ASSERT(surface != NULL);
-    HARD_ASSERT(bounds != NULL);
-
-    bool locked = false;
-    if (SDL_MUSTLOCK(surface)) {
-        if (!SDL_LockSurface(surface)) {
-            return false;
-        }
-        locked = true;
-    }
-
-    int minimum_x = surface->w;
-    int minimum_y = surface->h;
-    int maximum_x = -1;
-    int maximum_y = -1;
-    for (int y = 0; y < surface->h; y++) {
-        for (int x = 0; x < surface->w; x++) {
-            if (!surface_pixel_visible(surface, x, y)) {
-                continue;
-            }
-
-            minimum_x = MIN(minimum_x, x);
-            minimum_y = MIN(minimum_y, y);
-            maximum_x = MAX(maximum_x, x);
-            maximum_y = MAX(maximum_y, y);
-        }
-    }
-
-    if (locked) {
-        SDL_UnlockSurface(surface);
-    }
-    if (maximum_x < 0) {
-        *bounds = (SDL_Rect){0, 0, 0, 0};
-        return false;
-    }
-
-    *bounds = (SDL_Rect){
-        .x = minimum_x,
-        .y = minimum_y,
-        .w = maximum_x - minimum_x + 1,
-        .h = maximum_y - minimum_y + 1,
-    };
     return true;
 }
 

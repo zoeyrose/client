@@ -174,8 +174,17 @@ void socket_command_image(uint8_t *data, size_t len, size_t pos) {
         return;
     }
 
-    sprite_struct *sprite = sprite_tryload_file(buf, 0, NULL);
-    image_face_replace(facenum, sprite);
+    FaceList[facenum].sprite = sprite_tryload_file(buf, 0, NULL);
+    map_redraw_flag = minimap_redraw_flag = 1;
+
+    book_redraw();
+    interface_redraw();
+
+    /* TODO: this could be a bit more intelligent to detect whether any of
+     * these widgets actually contain an object with the updated face. */
+    WIDGET_REDRAW_ALL(PDOLL_ID);
+    WIDGET_REDRAW_ALL(QUICKSLOT_ID);
+    WIDGET_REDRAW_ALL(INVENTORY_ID);
 }
 
 /** @copydoc socket_command_struct::handle_func */
