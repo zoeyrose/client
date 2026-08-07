@@ -659,7 +659,6 @@ static void widget_draw(widgetdata *widget) {
                                              0,
                                              0);
         SDL_SetSurfaceColorKey(widget->surface, true, 0);
-        SDL_SetSurfaceRLE(widget->surface, true);
         textwin_readjust(widget);
     }
 
