@@ -39,6 +39,7 @@
  */
 typedef struct sprite_cache {
     char *name; ///< Name of the sprite. Used for hash table lookups.
+    SDL_Surface *source; ///< Original surface used to generate the entry.
     SDL_Surface *surface; ///< The sprite's surface.
     time_t last_used; ///< Last time the sprite was used.
     UT_hash_handle hh; ///< Hash handle.
@@ -55,46 +56,19 @@ static int dark_alpha[DARK_LEVELS] = {0, 44, 80, 117, 153, 190, 226};
  */
 static sprite_cache_t *sprites_cache = NULL;
 
+static void sprite_cache_clear_source(SDL_Surface *source);
+
 /** Calculate the transparent padding around a sprite's visible pixels. */
 static bool sprite_borders_get(SDL_Surface *surface, sprite_struct *sprite) {
-    int minimum_x = surface->w;
-    int minimum_y = surface->h;
-    int maximum_x = -1;
-    int maximum_y = -1;
-    bool locked = false;
-
-    if (SDL_MUSTLOCK(surface)) {
-        if (!SDL_LockSurface(surface)) {
-            return false;
-        }
-        locked = true;
-    }
-
-    for (int y = 0; y < surface->h; y++) {
-        for (int x = 0; x < surface->w; x++) {
-            if (!surface_pixel_visible(surface, x, y)) {
-                continue;
-            }
-
-            minimum_x = MIN(minimum_x, x);
-            minimum_y = MIN(minimum_y, y);
-            maximum_x = MAX(maximum_x, x);
-            maximum_y = MAX(maximum_y, y);
-        }
-    }
-
-    if (locked) {
-        SDL_UnlockSurface(surface);
-    }
-
-    if (maximum_x < 0) {
+    SDL_Rect bounds;
+    if (!surface_visible_bounds(surface, &bounds)) {
         return false;
     }
 
-    sprite->border_up = minimum_y;
-    sprite->border_down = surface->h - maximum_y - 1;
-    sprite->border_left = minimum_x;
-    sprite->border_right = surface->w - maximum_x - 1;
+    sprite->border_up = bounds.y;
+    sprite->border_down = surface->h - bounds.y - bounds.h;
+    sprite->border_left = bounds.x;
+    sprite->border_right = surface->w - bounds.x - bounds.w;
     return true;
 }
 
@@ -200,6 +174,7 @@ void sprite_free_sprite(sprite_struct *sprite) {
     }
 
     if (sprite->bitmap != NULL) {
+        sprite_cache_clear_source(sprite->bitmap);
         SDL_DestroySurface(sprite->bitmap);
     }
 
@@ -276,6 +251,25 @@ static void sprite_cache_free(sprite_cache_t *cache) {
     free(cache->name);
     SDL_DestroySurface(cache->surface);
     free(cache);
+}
+
+/** Remove rendered effects derived from a surface that is about to be freed. */
+static void sprite_cache_clear_source(SDL_Surface *source) {
+    sprite_cache_t *cache, *tmp;
+    bool removed = false;
+    HASH_ITER(hh, sprites_cache, cache, tmp) {
+        if (cache->source != source) {
+            continue;
+        }
+
+        sprite_cache_remove(cache);
+        sprite_cache_free(cache);
+        removed = true;
+    }
+
+    if (removed) {
+        lighting_clear_sprite_cache();
+    }
 }
 
 /**
@@ -417,28 +411,6 @@ static SDL_Surface *sprite_effect_fow(SDL_Surface *surface) {
     SDL_Surface *ret = surface_to_display_alpha(tmp);
     SDL_DestroySurface(tmp);
     return ret;
-}
-
-/** Return whether a source pixel contributes to a sprite's visible silhouette. */
-bool surface_pixel_visible(SDL_Surface *surface, int x, int y) {
-    if (x < 0 || x >= surface->w || y < 0 || y >= surface->h) {
-        return false;
-    }
-
-    Uint32 pixel = getpixel(surface, x, y);
-    Uint32 color_key;
-    if (SDL_GetSurfaceColorKey(surface, &color_key) && pixel == color_key) {
-        return false;
-    }
-
-    const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails(surface->format);
-    if (details != NULL && details->Amask != 0) {
-        Uint8 red, green, blue, alpha;
-        surface_get_rgba(surface, pixel, &red, &green, &blue, &alpha);
-        return alpha >= 64;
-    }
-
-    return true;
 }
 
 /** Create an outline-only version of a sprite without exposing pixels behind it. */
@@ -968,6 +940,7 @@ void surface_show_effects(SDL_Surface *surface,
                 src = tmp;
 
                 cache = sprite_cache_create(name);
+                cache->source = old_src;
                 cache->surface = src;
                 sprite_cache_add(cache);
             }

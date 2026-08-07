@@ -68,6 +68,28 @@ sprite_struct *image_get_sprite(int face) {
 const char *image_get_face_name(int face) {
     return image_face_valid(face) ? FaceList[face].name : NULL;
 }
+
+/** Replace a loaded face and redraw every consumer that can display it. */
+bool image_face_replace(int face, sprite_struct *sprite) {
+    if (!image_face_valid(face) || sprite == NULL || sprite->bitmap == NULL) {
+        sprite_free_sprite(sprite);
+        return false;
+    }
+
+    if (FaceList[face].sprite != sprite) {
+        sprite_free_sprite(FaceList[face].sprite);
+        FaceList[face].sprite = sprite;
+    }
+
+    map_redraw_flag = minimap_redraw_flag = 1;
+    book_redraw();
+    interface_redraw();
+    WIDGET_REDRAW_ALL(PDOLL_ID);
+    WIDGET_REDRAW_ALL(QUICKSLOT_ID);
+    WIDGET_REDRAW_ALL(INVENTORY_ID);
+    return true;
+}
+
 /**
  * Free data associated with a bmap_t structure.
  */
@@ -285,8 +307,8 @@ void finish_face_cmd(int facenum, uint32_t checksum, const char *face) {
         free(data);
 
         if (newsum == checksum) {
-            FaceList[facenum].sprite = sprite_tryload_file(buf, 0, NULL);
-            if (FaceList[facenum].sprite != NULL) {
+            sprite_struct *sprite = sprite_tryload_file(buf, 0, NULL);
+            if (image_face_replace(facenum, sprite)) {
                 return;
             }
         }
@@ -334,7 +356,8 @@ static void load_picture_from_pack(int num) {
     if (rwop == NULL) {
         LOG(ERROR, "Failed to load image from pack using SDL_IOFromMem(): %s", SDL_GetError());
     } else {
-        FaceList[num].sprite = sprite_tryload_file(NULL, 0, rwop);
+        sprite_struct *sprite = sprite_tryload_file(NULL, 0, rwop);
+        image_face_replace(num, sprite);
         SDL_CloseIO(rwop);
     }
 
@@ -370,19 +393,13 @@ static bool load_gfx_user_face(uint16_t num) {
         goto out;
     }
 
-    if (FaceList[num].sprite != NULL) {
-        sprite_free_sprite(FaceList[num].sprite);
-    }
-
-    free(FaceList[num].name);
-    FaceList[num].name = NULL;
-
     /* Try to load it. */
-    FaceList[num].sprite = sprite_tryload_file(buf, 0, NULL);
-    if (FaceList[num].sprite == NULL) {
+    sprite_struct *sprite = sprite_tryload_file(buf, 0, NULL);
+    if (!image_face_replace(num, sprite)) {
         goto out;
     }
 
+    free(FaceList[num].name);
     FaceList[num].name = xstrdup(buf);
     FaceList[num].checksum = crc32(1L, data, len);
     ret = true;

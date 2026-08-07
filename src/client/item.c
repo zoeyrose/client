@@ -571,116 +571,37 @@ void object_show_centered(SDL_Surface *surface, object *tmp, int x, int y, int w
         }
     }
 
-    int border_left = layout_sprite->border_left;
-    int border_up = layout_sprite->border_up;
-    if (tmp->glow[0] != '\0') {
-        border_left -= SPRITE_GLOW_SIZE * 2;
-        border_up -= SPRITE_GLOW_SIZE * 2;
-    }
-
-    int xlen = layout_sprite->bitmap->w - border_left - layout_sprite->border_right;
-    int ylen = layout_sprite->bitmap->h - border_up - layout_sprite->border_down;
-    if (tmp->glow[0] != '\0') {
-        xlen += SPRITE_GLOW_SIZE * 2;
-        ylen += SPRITE_GLOW_SIZE * 2;
-    }
-
-    if (xlen <= 0 || ylen <= 0) {
+    int visible_width =
+        layout_sprite->bitmap->w - layout_sprite->border_left - layout_sprite->border_right;
+    int visible_height =
+        layout_sprite->bitmap->h - layout_sprite->border_up - layout_sprite->border_down;
+    if (visible_width <= 0 || visible_height <= 0 || w <= 0 || h <= 0) {
         return;
     }
-    double zoom_x = 1.0, zoom_y = 1.0;
+
+    int glow_padding = tmp->glow[0] != '\0' ? SPRITE_GLOW_SIZE : 0;
+    double zoom = 1.0;
     if (fit) {
-        int xlen2 = xlen, ylen2 = ylen;
-
-        if (xlen2 != w) {
-            double factor = (double)w / xlen2;
-            xlen2 *= factor;
-            ylen2 *= factor;
-        }
-
-        if (ylen2 != h) {
-            double factor = (double)h / ylen2;
-            xlen2 *= factor;
-            ylen2 *= factor;
-        }
-
-        if (xlen2 != xlen) {
-            zoom_x = ((double)xlen2 + 0.5) / xlen;
-            xlen = xlen2;
-            border_left *= zoom_x;
-        }
-
-        if (ylen2 != ylen) {
-            zoom_y = ((double)ylen2 + 0.5) / ylen;
-            ylen = ylen2;
-            border_up *= zoom_y;
-        }
+        int available_width = MAX(1, w - glow_padding * 2);
+        int available_height = MAX(1, h - glow_padding * 2);
+        zoom =
+            MIN((double)available_width / visible_width, (double)available_height / visible_height);
     }
 
-    SDL_Rect box;
-    if (xlen > w) {
-        box.w = w;
-        int temp = (xlen - w) / 2;
-        box.x = border_left + temp;
-        border_left = 0;
-    } else {
-        box.w = xlen;
-        box.x = border_left;
-        border_left = (w - xlen) / 2;
-    }
+    int zoom_percent = MAX(1, (int)lround(zoom * 100.0));
+    zoom = zoom_percent / 100.0;
+    int rendered_width = (int)lround(visible_width * zoom) + glow_padding * 2;
+    int rendered_height = (int)lround(visible_height * zoom) + glow_padding * 2;
+    int destination_x = x + (w - rendered_width) / 2 + glow_padding -
+                        (int)lround(layout_sprite->border_left * zoom);
+    int destination_y =
+        y + (h - rendered_height) / 2 + glow_padding - (int)lround(layout_sprite->border_up * zoom);
 
-    if (ylen > h) {
-        box.h = h;
-        int temp = (ylen - h) / 2;
-        box.y = border_up + temp;
-        border_up = 0;
-    } else {
-        box.h = ylen;
-        box.y = border_up;
-        border_up = (h - ylen) / 2;
-    }
-
+    /* Animation frames share a bottom-center anchor. Their source canvas can
+     * vary without changing the stable layout established by the first face. */
     if (layout_sprite != sprite) {
-        int temp = border_left - box.x;
-
-        box.x = 0;
-        box.w = sprite->bitmap->w * zoom_x;
-        border_left = temp;
-
-        temp = border_up - box.y + (layout_sprite->bitmap->h * zoom_y - sprite->bitmap->h * zoom_y);
-        box.y = 0;
-        box.h = sprite->bitmap->h * zoom_y;
-        border_up = temp;
-
-        if (border_left < 0) {
-            box.x = -border_left;
-            box.w = sprite->bitmap->w * zoom_x + border_left;
-
-            if (box.w > w) {
-                box.w = w;
-            }
-
-            border_left = 0;
-        } else {
-            if (box.w + border_left > w) {
-                box.w -= ((box.w + border_left) - w);
-            }
-        }
-
-        if (border_up < 0) {
-            box.y = -border_up;
-            box.h = sprite->bitmap->h * zoom_y + border_up;
-
-            if (box.h > h) {
-                box.h = h;
-            }
-
-            border_up = 0;
-        } else {
-            if (box.h + border_up > h) {
-                box.h -= ((box.h + border_up) - h);
-            }
-        }
+        destination_x += (int)lround((layout_sprite->bitmap->w - sprite->bitmap->w) * zoom / 2.0);
+        destination_y += (int)lround((layout_sprite->bitmap->h - sprite->bitmap->h) * zoom);
     }
 
     sprite_effects_t effects;
@@ -688,13 +609,26 @@ void object_show_centered(SDL_Surface *surface, object *tmp, int x, int y, int w
     snprintf(VS(effects.glow), "%s", tmp->glow);
     effects.glow_speed = tmp->glow_speed;
     effects.glow_state = tmp->glow_state;
-    effects.zoom_x = zoom_x * 100.0;
-    effects.zoom_y = zoom_y * 100.0;
+    effects.zoom_x = zoom_percent;
+    effects.zoom_y = zoom_percent;
 
     if (effects.glow[0] != '\0') {
         BIT_SET(effects.flags, SPRITE_FLAG_DARK);
         effects.dark_level = 0;
     }
 
-    surface_show_effects(surface, x + border_left, y + border_up, &box, sprite->bitmap, &effects);
+    SDL_Rect previous_clip;
+    if (!SDL_GetSurfaceClipRect(surface, &previous_clip)) {
+        return;
+    }
+
+    SDL_Rect cell = {.x = x, .y = y, .w = w, .h = h};
+    SDL_Rect clip;
+    if (!SDL_GetRectIntersection(&previous_clip, &cell, &clip) ||
+        !SDL_SetSurfaceClipRect(surface, &clip)) {
+        return;
+    }
+
+    surface_show_effects(surface, destination_x, destination_y, NULL, sprite->bitmap, &effects);
+    SDL_SetSurfaceClipRect(surface, &previous_clip);
 }

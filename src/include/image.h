@@ -84,5 +84,7 @@ int image_get_id(const char *name);
 bool image_face_valid(int face);
 struct sprite_struct *image_get_sprite(int face);
 const char *image_get_face_name(int face);
+/** Takes ownership of sprite and returns whether it became the loaded face. */
+bool image_face_replace(int face, struct sprite_struct *sprite);
 
 #endif
