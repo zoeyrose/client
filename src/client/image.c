@@ -183,12 +183,23 @@ void image_bmaps_init(void) {
 
     char buf[HUGE_BUF];
     while (fgets(buf, sizeof(buf), fp)) {
-        uint32_t len, crc;
-        char name[HUGE_BUF];
-        if (sscanf(buf, "%x %x %s", &len, &crc, name) != 3) {
-            LOG(BUG, "Syntax error in server bmaps file: %s", buf);
+        char original[HUGE_BUF];
+        snprintf(VS(original), "%s", buf);
+
+        char *saveptr = NULL;
+        char *len_text = strtok_r(buf, " \t\r\n", &saveptr);
+        char *crc_text = strtok_r(NULL, " \t\r\n", &saveptr);
+        char *name = strtok_r(NULL, " \t\r\n", &saveptr);
+        char *extra = strtok_r(NULL, " \t\r\n", &saveptr);
+        uint64_t len_value, crc_value;
+        if (!string_parse_uint64(len_text, 16, 0, UINT32_MAX, &len_value) ||
+            !string_parse_uint64(crc_text, 16, 0, UINT32_MAX, &crc_value) || name == NULL ||
+            *name == '\0' || extra != NULL) {
+            LOG(BUG, "Syntax error in server bmaps file: %s", original);
             break;
         }
+        uint32_t len = (uint32_t)len_value;
+        uint32_t crc = (uint32_t)crc_value;
 
         bmap_hash_t *bmap;
         HASH_FIND_STR(image_bmap_packs, name, bmap);

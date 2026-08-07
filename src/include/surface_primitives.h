@@ -34,7 +34,7 @@ extern void pixel_format_get_rgba(Uint32 pixel,
 extern SDL_Surface *surface_to_display(SDL_Surface *surface);
 extern SDL_Surface *surface_to_display_alpha(SDL_Surface *surface);
 extern bool surface_ensure_blittable(SDL_Surface **surface);
-/** The surface must use a byte-addressable pixel format. */
+/** The surface must be byte-addressable and locked when SDL_MUSTLOCK() is true. */
 extern bool surface_pixel_visible(SDL_Surface *surface, int x, int y);
 extern bool surface_visible_bounds(SDL_Surface *surface, SDL_Rect *bounds);
 extern bool surface_darken_preserve_alpha(SDL_Surface *surface, Uint8 alpha);
