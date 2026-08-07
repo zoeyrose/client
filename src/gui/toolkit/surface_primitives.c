@@ -128,8 +128,7 @@ static bool surface_pixel_get(SDL_Surface *surface, int x, int y, Uint32 *value)
         return false;
     }
 
-    Uint8 *pixel = (Uint8 *)surface->pixels + (size_t)y * (size_t)surface->pitch +
-                   (size_t)x * details->bytes_per_pixel;
+    Uint8 *pixel = (Uint8 *)surface->pixels + y * surface->pitch + x * details->bytes_per_pixel;
     switch (details->bytes_per_pixel) {
         case 1:
             *value = *pixel;

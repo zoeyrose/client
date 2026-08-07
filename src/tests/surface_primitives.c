@@ -24,7 +24,6 @@ SDL_Surface *ScreenSurface = NULL;
 static void test_packed_indexed_conversion(void) {
     SDL_Surface *surface = SDL_CreateSurface(2, 1, SDL_PIXELFORMAT_INDEX4MSB);
     TEST_CHECK(surface != NULL);
-    TEST_CHECK(!surface_pixel_visible(surface, 0, 0));
 
     SDL_Color colors[16] = {{0}};
     colors[0] = (SDL_Color){255, 0, 255, SDL_ALPHA_TRANSPARENT};

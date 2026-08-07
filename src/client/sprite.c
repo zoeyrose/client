@@ -129,7 +129,6 @@ sprite_struct *sprite_tryload_file(char *fname, uint32_t flag, SDL_IOStream *rwo
 
     sprite_struct *sprite = xcalloc(1, sizeof(*sprite));
     if (sprite == NULL) {
-        SDL_DestroySurface(bitmap);
         return NULL;
     }
 
@@ -146,12 +145,7 @@ sprite_struct *sprite_tryload_file(char *fname, uint32_t flag, SDL_IOStream *rwo
         return NULL;
     }
 
-    if (!sprite_borders_get(bitmap, sprite)) {
-        /* Preserve an empty surface as a valid decoded face while ensuring
-         * centered renderers reject its zero-sized visible silhouette. */
-        sprite->border_left = bitmap->w;
-        sprite->border_up = bitmap->h;
-    }
+    sprite_borders_get(bitmap, sprite);
     SDL_SetSurfaceRLE(bitmap, true);
     sprite->bitmap = bitmap;
 
