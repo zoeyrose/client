@@ -72,8 +72,13 @@ static void test_legacy_texture_transparency(void) {
     SDL_Surface *converted = surface_to_display_alpha(surface);
     TEST_CHECK(converted != NULL);
     Uint8 red, green, blue, alpha;
-    TEST_CHECK(SDL_ReadSurfacePixel(
-        converted, converted->w / 2, converted->h / 2, &red, &green, &blue, &alpha));
+    TEST_CHECK(SDL_ReadSurfacePixel(converted,
+                                    converted->w / 2,
+                                    converted->h / 2,
+                                    &red,
+                                    &green,
+                                    &blue,
+                                    &alpha));
     TEST_CHECK(alpha == SDL_ALPHA_TRANSPARENT);
     TEST_CHECK(SDL_ReadSurfacePixel(converted, 0, 0, &red, &green, &blue, &alpha));
     TEST_CHECK(alpha == SDL_ALPHA_OPAQUE);
@@ -88,8 +93,13 @@ static void test_legacy_texture_transparency(void) {
     TEST_CHECK(surface_set_transparent_black(surface));
     converted = surface_to_display_alpha(surface);
     TEST_CHECK(converted != NULL);
-    TEST_CHECK(SDL_ReadSurfacePixel(
-        converted, converted->w / 2, converted->h / 2, &red, &green, &blue, &alpha));
+    TEST_CHECK(SDL_ReadSurfacePixel(converted,
+                                    converted->w / 2,
+                                    converted->h / 2,
+                                    &red,
+                                    &green,
+                                    &blue,
+                                    &alpha));
     TEST_CHECK(alpha == SDL_ALPHA_OPAQUE);
     SDL_DestroySurface(converted);
     SDL_DestroySurface(surface);
