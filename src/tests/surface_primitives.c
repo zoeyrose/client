@@ -119,6 +119,37 @@ static void test_indexed_png(const char *name, int expected_bits) {
     SDL_DestroySurface(surface);
 }
 
+static void test_legacy_texture_transparency(void) {
+    char path[1024];
+    int length = snprintf(path, sizeof(path), "%s/textures/invslot.png", ATRINIK_TEST_SOURCE_DIR);
+    TEST_CHECK(length > 0 && (size_t)length < sizeof(path));
+    SDL_Surface *surface = IMG_Load(path);
+    TEST_CHECK(surface != NULL);
+
+    Uint32 color_key;
+    TEST_CHECK(!SDL_GetSurfaceColorKey(surface, &color_key));
+    TEST_CHECK(surface_set_transparent_black(surface));
+
+    SDL_Surface *converted = surface_to_display_alpha(surface);
+    TEST_CHECK(converted != NULL);
+    TEST_CHECK(!surface_pixel_visible(converted, converted->w / 2, converted->h / 2));
+    TEST_CHECK(surface_pixel_visible(converted, 0, 0));
+
+    SDL_DestroySurface(converted);
+    SDL_DestroySurface(surface);
+
+    length = snprintf(path, sizeof(path), "%s/textures/apply.png", ATRINIK_TEST_SOURCE_DIR);
+    TEST_CHECK(length > 0 && (size_t)length < sizeof(path));
+    surface = IMG_Load(path);
+    TEST_CHECK(surface != NULL);
+    TEST_CHECK(surface_set_transparent_black(surface));
+    converted = surface_to_display_alpha(surface);
+    TEST_CHECK(converted != NULL);
+    TEST_CHECK(surface_pixel_visible(converted, converted->w / 2, converted->h / 2));
+    SDL_DestroySurface(converted);
+    SDL_DestroySurface(surface);
+}
+
 static void test_visible_bounds(void) {
     SDL_Surface *surface = SDL_CreateSurface(5, 6, SDL_PIXELFORMAT_RGBA32);
     TEST_CHECK(surface != NULL);
@@ -132,6 +163,22 @@ static void test_visible_bounds(void) {
     TEST_CHECK(SDL_WriteSurfacePixel(surface, 3, 4, 40, 50, 60, SDL_ALPHA_OPAQUE));
     TEST_CHECK(surface_visible_bounds(surface, &bounds));
     TEST_CHECK(bounds.x == 1 && bounds.y == 2 && bounds.w == 3 && bounds.h == 3);
+
+    SDL_DestroySurface(surface);
+}
+
+static void test_wide_truecolor_conversion(void) {
+    SDL_Surface *surface = SDL_CreateSurface(2, 1, SDL_PIXELFORMAT_RGBA64);
+    TEST_CHECK(surface != NULL);
+    TEST_CHECK(SDL_WriteSurfacePixel(surface, 0, 0, 10, 20, 30, SDL_ALPHA_TRANSPARENT));
+    TEST_CHECK(SDL_WriteSurfacePixel(surface, 1, 0, 40, 50, 60, SDL_ALPHA_OPAQUE));
+    TEST_CHECK(!surface_pixel_visible(surface, 0, 0));
+    TEST_CHECK(surface_pixel_visible(surface, 1, 0));
+
+    TEST_CHECK(surface_ensure_blittable(&surface));
+    TEST_CHECK(surface->format == SDL_PIXELFORMAT_RGBA32);
+    TEST_CHECK(!surface_pixel_visible(surface, 0, 0));
+    TEST_CHECK(surface_pixel_visible(surface, 1, 0));
 
     SDL_DestroySurface(surface);
 }
@@ -157,7 +204,9 @@ int main(void) {
     test_packed_indexed_conversion();
     test_indexed_png("textures/warn_food.png", 4);
     test_indexed_png("textures/paralyzed.png", 8);
+    test_legacy_texture_transparency();
     test_visible_bounds();
+    test_wide_truecolor_conversion();
     test_darken_preserves_alpha();
     return 0;
 }

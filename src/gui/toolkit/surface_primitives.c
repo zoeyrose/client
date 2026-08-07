@@ -77,7 +77,27 @@ SDL_Surface *surface_to_display_alpha(SDL_Surface *surface) {
     return SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
 }
 
-/** Convert indexed surfaces to a format supported by every sprite operation. */
+/** Restore the exact-black color key used by legacy client UI textures. */
+bool surface_set_transparent_black(SDL_Surface *surface) {
+    HARD_ASSERT(surface != NULL);
+
+    Uint32 color_key;
+    if (!SDL_GetSurfaceColorKey(surface, &color_key)) {
+        const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails(surface->format);
+        if (details == NULL) {
+            return false;
+        }
+
+        color_key = SDL_MapRGB(details, SDL_GetSurfacePalette(surface), 0, 0, 0);
+        if (!SDL_SetSurfaceColorKey(surface, true, color_key)) {
+            return false;
+        }
+    }
+
+    return SDL_SetSurfaceRLE(surface, true);
+}
+
+/** Convert surfaces to the canonical format supported by every sprite operation. */
 bool surface_ensure_blittable(SDL_Surface **surface) {
     HARD_ASSERT(surface != NULL);
     HARD_ASSERT(*surface != NULL);
@@ -87,7 +107,7 @@ bool surface_ensure_blittable(SDL_Surface **surface) {
         return false;
     }
 
-    if (details->bits_per_pixel >= 8 && SDL_GetSurfacePalette(*surface) == NULL) {
+    if ((*surface)->format == SDL_PIXELFORMAT_RGBA32) {
         return true;
     }
 
@@ -102,27 +122,36 @@ bool surface_ensure_blittable(SDL_Surface **surface) {
 }
 
 /** Read a pixel value from a locked or directly accessible surface. */
-static Uint32 surface_pixel_get(SDL_Surface *surface, int x, int y) {
+static bool surface_pixel_get(SDL_Surface *surface, int x, int y, Uint32 *value) {
     const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails(surface->format);
-    HARD_ASSERT(details != NULL);
+    if (details == NULL || details->bytes_per_pixel == 0 || details->bytes_per_pixel > 4) {
+        return false;
+    }
 
     Uint8 *pixel = (Uint8 *)surface->pixels + (size_t)y * (size_t)surface->pitch +
                    (size_t)x * details->bytes_per_pixel;
     switch (details->bytes_per_pixel) {
         case 1:
-            return *pixel;
+            *value = *pixel;
+            break;
         case 2:
-            return *(Uint16 *)pixel;
+            *value = *(Uint16 *)pixel;
+            break;
         case 3:
             if (SDL_BYTEORDER == SDL_BIG_ENDIAN) {
-                return pixel[0] << 16 | pixel[1] << 8 | pixel[2];
+                *value = pixel[0] << 16 | pixel[1] << 8 | pixel[2];
+            } else {
+                *value = pixel[0] | pixel[1] << 8 | pixel[2] << 16;
             }
-            return pixel[0] | pixel[1] << 8 | pixel[2] << 16;
+            break;
         case 4:
-            return *(Uint32 *)pixel;
+            *value = *(Uint32 *)pixel;
+            break;
         default:
-            HARD_ASSERT(false);
+            return false;
     }
+
+    return true;
 }
 
 bool surface_pixel_visible(SDL_Surface *surface, int x, int y) {
@@ -130,12 +159,11 @@ bool surface_pixel_visible(SDL_Surface *surface, int x, int y) {
         return false;
     }
 
-    const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails(surface->format);
-    if (details == NULL || details->bytes_per_pixel == 0) {
-        return false;
+    Uint32 pixel;
+    if (!surface_pixel_get(surface, x, y, &pixel)) {
+        Uint8 red, green, blue, alpha;
+        return SDL_ReadSurfacePixel(surface, x, y, &red, &green, &blue, &alpha) && alpha >= 64;
     }
-
-    Uint32 pixel = surface_pixel_get(surface, x, y);
     Uint32 color_key;
     if (SDL_GetSurfaceColorKey(surface, &color_key) && pixel == color_key) {
         return false;
