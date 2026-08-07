@@ -818,6 +818,7 @@ static void widget_background(widgetdata *widget, int draw) {
 /** @copydoc widgetdata::event_func */
 static int widget_event(widgetdata *widget, SDL_Event *event) {
     textwin_struct *textwin = TEXTWIN(widget);
+    bool chat_input_owns_event;
 
     if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
         widgetdata *tmp;
@@ -857,19 +858,22 @@ static int widget_event(widgetdata *widget, SDL_Event *event) {
         }
     }
 
-    if (textwin->tabs != NULL &&
-        (event->type == SDL_EVENT_TEXT_INPUT || event->type == SDL_EVENT_TEXT_EDITING) &&
-        textwin->tabs[textwin->tab_selected].text_input.focus == 1 &&
-        widget == widget_find(NULL, CHATWIN_ID, NULL, NULL)) {
+    chat_input_owns_event = textwin_chat_input_owns_event(widget, event);
+
+    if (chat_input_owns_event &&
+        (event->type == SDL_EVENT_TEXT_INPUT || event->type == SDL_EVENT_TEXT_EDITING)) {
         if (text_input_event(&textwin->tabs[textwin->tab_selected].text_input, event)) {
             WIDGET_REDRAW(widget);
-            return 1;
         }
+
+        return 1;
     }
 
-    if (textwin->tabs != NULL && event->type == SDL_EVENT_KEY_DOWN &&
-        textwin->tabs[textwin->tab_selected].text_input.focus == 1 &&
-        widget == widget_find(NULL, CHATWIN_ID, NULL, NULL)) {
+    if (chat_input_owns_event && event->type == SDL_EVENT_KEY_UP) {
+        return 1;
+    }
+
+    if (chat_input_owns_event && event->type == SDL_EVENT_KEY_DOWN) {
         if (IS_ENTER(event->key.key) &&
             *(textwin->tabs[textwin->tab_selected].text_input.str) != '\0') {
             StringBuffer *sb;
@@ -917,6 +921,8 @@ static int widget_event(widgetdata *widget, SDL_Event *event) {
             WIDGET_REDRAW(widget);
             return 1;
         }
+
+        return 1;
     }
 
     if (scrollbar_event(&textwin->scrollbar, event)) {
