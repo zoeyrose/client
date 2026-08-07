@@ -39,19 +39,19 @@ static void test_focused_chat_owns_printable_key_sequence(void) {
 
     event.type = SDL_EVENT_KEY_DOWN;
     event.key.key = SDLK_R;
-    TEST_CHECK(textwin_chat_input_owns_event(&widget, &event));
+    TEST_CHECK(textwin_chat_input_event_tab(&widget, &event) == &tab);
 
     event.type = SDL_EVENT_TEXT_INPUT;
     event.text.text = "r";
-    TEST_CHECK(textwin_chat_input_owns_event(&widget, &event));
+    TEST_CHECK(textwin_chat_input_event_tab(&widget, &event) == &tab);
 
     event.type = SDL_EVENT_TEXT_EDITING;
     event.edit.text = "r";
-    TEST_CHECK(textwin_chat_input_owns_event(&widget, &event));
+    TEST_CHECK(textwin_chat_input_event_tab(&widget, &event) == &tab);
 
     event.type = SDL_EVENT_KEY_UP;
     event.key.key = SDLK_R;
-    TEST_CHECK(textwin_chat_input_owns_event(&widget, &event));
+    TEST_CHECK(textwin_chat_input_event_tab(&widget, &event) == &tab);
 }
 
 static void test_chat_ownership_boundaries(void) {
@@ -64,17 +64,17 @@ static void test_chat_ownership_boundaries(void) {
     primary_chat = &widget;
     event.key.key = SDLK_R;
 
-    TEST_CHECK(!textwin_chat_input_owns_event(&widget, &event));
+    TEST_CHECK(textwin_chat_input_event_tab(&widget, &event) == NULL);
 
     tab.text_input.focus = 1;
-    TEST_CHECK(!textwin_chat_input_owns_event(&other, &event));
+    TEST_CHECK(textwin_chat_input_event_tab(&other, &event) == NULL);
 
     textwin.tab_selected = 1;
-    TEST_CHECK(!textwin_chat_input_owns_event(&widget, &event));
+    TEST_CHECK(textwin_chat_input_event_tab(&widget, &event) == NULL);
     textwin.tab_selected = 0;
 
     event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-    TEST_CHECK(!textwin_chat_input_owns_event(&widget, &event));
+    TEST_CHECK(textwin_chat_input_event_tab(&widget, &event) == NULL);
 }
 
 int main(void) {

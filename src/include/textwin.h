@@ -161,7 +161,7 @@ extern int textwin_tabs_height(widgetdata *widget);
 
 extern void textwin_create_scrollbar(widgetdata *widget);
 
-extern bool textwin_chat_input_owns_event(widgetdata *widget, const SDL_Event *event);
+extern textwin_tab_struct *textwin_chat_input_event_tab(widgetdata *widget, const SDL_Event *event);
 
 extern void widget_textwin_init(widgetdata *widget);
 

@@ -16,17 +16,21 @@
 
 #include <global.h>
 
-bool textwin_chat_input_owns_event(widgetdata *widget, const SDL_Event *event) {
+textwin_tab_struct *textwin_chat_input_event_tab(widgetdata *widget, const SDL_Event *event) {
     textwin_struct *textwin;
 
     if (event->type != SDL_EVENT_KEY_DOWN && event->type != SDL_EVENT_KEY_UP &&
         event->type != SDL_EVENT_TEXT_INPUT && event->type != SDL_EVENT_TEXT_EDITING) {
-        return false;
+        return NULL;
     }
 
     textwin = TEXTWIN(widget);
 
-    return textwin->tabs != NULL && textwin->tab_selected < textwin->tabs_num &&
-           textwin->tabs[textwin->tab_selected].text_input.focus == 1 &&
-           widget == widget_find(NULL, CHATWIN_ID, NULL, NULL);
+    if (textwin->tabs == NULL || textwin->tab_selected >= textwin->tabs_num ||
+        textwin->tabs[textwin->tab_selected].text_input.focus != 1 ||
+        widget != widget_find(NULL, CHATWIN_ID, NULL, NULL)) {
+        return NULL;
+    }
+
+    return &textwin->tabs[textwin->tab_selected];
 }
